@@ -15,7 +15,7 @@ The figures are medians from one computer and an account with 1,363 vehicles in 
 ## Install and remove
 
 1. Close the game.
-2. Copy `anymn.zippygarage_1.0.1.wotmod` to `mods/2.4.2.2/` in the game folder. Remove any older ZippyGarage test files there.
+2. Copy `anymn.zippygarage_1.0.2.wotmod` to `mods/2.4.2.2/` in the game folder. Remove any older ZippyGarage test files there.
 
 Remove the file to undo the mod. It changes no other files.
 
@@ -34,7 +34,7 @@ After a game update, don't move the file to the new version folder until the mod
 - Whether the 0.5 s fade of the Summary and Achievements tabs is fully gone could not be measured, because the game does not log it.
 - Changing the game mode while the garage page is hidden was only tested in a simulation.
 
-If something looks wrong, look for lines with `ZippyGarage` in `game.log`. A normal start ends with `version 1.0.1 by Anymn loaded, 3 of 3 parts active`.
+If something looks wrong, look for lines with `ZippyGarage` in `game.log`. A normal start ends with `version 1.0.2 by Anymn loaded, 3 of 3 parts active`.
 
 ## Source
 
