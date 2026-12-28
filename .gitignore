@@ -1,0 +1,13 @@
+# Compiled Python
+*.pyc
+*.pyo
+__pycache__/
+
+# IDE settings
+.idea/
+.vs/
+*.user
+
+# Game logs and decompiled client code do not belong in this repository
+*.log
+decompiled/
