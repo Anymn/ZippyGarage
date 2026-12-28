@@ -1,0 +1,7 @@
+
+/* ZippyGarage: the page script fades this element in over 500 ms by writing
+   an inline opacity every frame. Keep it fully visible instead. If the class
+   is renamed, nothing matches and the normal fade is back. */
+.App_base_d1725 > div {
+    opacity: 1 !important;
+}

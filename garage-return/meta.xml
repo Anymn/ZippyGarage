@@ -1,6 +1,0 @@
-<root>
-  <id>anymn.zippygarage.garagereturn</id>
-  <version>0.1.0</version>
-  <name>ZippyGarage garage return (test)</name>
-  <description>Keeps the garage page while a menu is open, instead of rebuilding it. Test version by Anymn.</description>
-</root>

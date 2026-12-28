@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ZippyGarage - garage return (test version), by Anymn.
+"""Garage return: keeps the garage page while a menu is open.
 
 Normally the client destroys the garage page when a menu screen opens and
 builds a new one when you come back. This mod hides the page instead and shows
@@ -22,7 +22,6 @@ from timeit import default_timer
 import BigWorld
 from PlayerEvents import g_playerEvents
 from frameworks.wulf import ViewStatus, WindowLayer, WindowStatus
-from frameworks.wulf.gui_constants import ShowingStatus
 from gui.Scaleform.framework.entities.wulf_adapter import WulfPackageLayoutAdapter
 from gui.Scaleform.framework.managers.loaders import SFViewLoadParams
 from gui.shared import EVENT_BUS_SCOPE, g_eventBus
@@ -31,11 +30,9 @@ from gui.shared.items_cache import CACHE_SYNC_REASON
 from helpers import dependency, isPlayerAccount
 from skeletons.gui.shared import IItemsCache
 
-VERSION = '0.1.0'
 _logger = logging.getLogger('ZippyGarage.GarageReturn')
 _PAGE_MODULE = 'gui.impl.lobby.hangar.random.random_hangar'
 _PAGE_WINDOW = 'HangarWindow'
-_FRAME_WATCH_SECONDS = 1.0
 
 
 def _isGaragePage(windowClass):
@@ -141,50 +138,6 @@ class _Page(object):
         return [ (child, child._selectableLogic) for child in children if getattr(child, '_selectableLogic', None) is not None ]
 
 
-class _Timer(object):
-    """Writes two lines per garage return, for before/after comparison."""
-
-    def __init__(self):
-        self.__run = 0
-        self.__window = None
-        self.__kind = ''
-        self.__started = self.__previous = self.__longest = 0.0
-        self.__shownAt = None
-
-    def start(self, kind, window):
-        self.cancel()
-        self.__kind = kind
-        self.__window = window
-        self.__started = self.__previous = default_timer()
-        self.__longest = 0.0
-        self.__shownAt = None
-        window.onShowingStatusChanged += self.__onStatus
-        BigWorld.callback(0.0, partial(self.__watchFrame, self.__run))
-
-    def cancel(self):
-        self.__run += 1
-        if self.__window is not None:
-            self.__window.onShowingStatusChanged -= self.__onStatus
-            self.__window = None
-
-    def __onStatus(self, status):
-        if status == ShowingStatus.SHOWN and self.__shownAt is None:
-            self.__shownAt = default_timer()
-            _logger.info('garage page %s: shown after %d ms', self.__kind, (self.__shownAt - self.__started) * 1000)
-
-    def __watchFrame(self, run):
-        if run != self.__run:
-            return
-        now = default_timer()
-        self.__longest = max(self.__longest, now - self.__previous)
-        self.__previous = now
-        if self.__shownAt is not None and now - self.__shownAt > _FRAME_WATCH_SECONDS or now - self.__started > 10.0:
-            _logger.info('garage page %s: longest frame %d ms', self.__kind, self.__longest * 1000)
-            self.cancel()
-        else:
-            BigWorld.callback(0.0, partial(self.__watchFrame, run))
-
-
 class _Keeper(object):
 
     def __init__(self):
@@ -193,7 +146,6 @@ class _Keeper(object):
         self.__discardReason = None
         self.__discardCallbackID = None
         self.__pending = {}
-        self.__timer = _Timer()
         self.__counts = {'reused': 0, 'rebuilt': 0}
 
     # --- life cycle
@@ -270,7 +222,7 @@ class _Keeper(object):
             return None
         self.__watchData(False)
         self.__page = None
-        self.__pending[id(adapter)] = [page, None]
+        self.__pending[id(adapter)] = [page, None, default_timer()]
         return page.window
 
     def isPending(self, adapter):
@@ -281,31 +233,25 @@ class _Keeper(object):
         # page may only report "loaded" on the next frame.
         pending = self.__pending[id(adapter)]
         pending[1] = BigWorld.callback(0.0, partial(self.__show, adapter))
-        try:
-            self.__timer.start('reused', pending[0].window)
-        except Exception:
-            _logger.exception('could not time the return')
 
     def cancelPending(self, adapter):
-        page, callbackID = self.__pending.pop(id(adapter))
+        page, callbackID, _ = self.__pending.pop(id(adapter))
         if callbackID is not None:
             BigWorld.cancelCallback(callbackID)
-        self.__timer.cancel()
         return page
 
-    def noteRebuild(self, window):
+    def noteRebuild(self):
         self.__counts['rebuilt'] += 1
-        self.__timer.start('rebuilt', window)
 
     def __show(self, adapter):
-        page, _ = self.__pending.pop(id(adapter))
+        page, _, started = self.__pending.pop(id(adapter))
         try:
             page.resume()
             # Same order as the client: report ready (removes the old screen), then show.
             adapter._WulfPackageLayoutAdapter__onViewLoaded()
             page.window.show()
             self.__counts['reused'] += 1
-            _logger.info('garage page reused (%d reused, %d rebuilt this session)', self.__counts['reused'], self.__counts['rebuilt'])
+            _logger.info('garage page shown again after %d ms (%d reused, %d rebuilt this session)', (default_timer() - started) * 1000, self.__counts['reused'], self.__counts['rebuilt'])
         except Exception:
             self.switchOff('showing the page')
             self.__recover(adapter, page)
@@ -414,10 +360,7 @@ def _load(self):
         _keeper.scheduleShow(self)
         return
     if _keeper.enabled and _isGaragePage(type(self._WulfPackageLayoutAdapter__window)):
-        try:
-            _keeper.noteRebuild(self._WulfPackageLayoutAdapter__window)
-        except Exception:
-            _keeper.switchOff('timing the rebuild')
+        _keeper.noteRebuild()
     _originals['load'](self)
 
 
@@ -453,12 +396,13 @@ def init():
         _keeper.init()
         for name, function in _PATCHES.iteritems():
             setattr(WulfPackageLayoutAdapter, name, function)
-        _logger.info('ZippyGarage garage return %s by Anymn loaded', VERSION)
+        _logger.info('loaded')
     except Exception:
         _keeper.enabled = False
         for name, function in _originals.iteritems():
             setattr(WulfPackageLayoutAdapter, name, function)
-        _logger.exception('ZippyGarage garage return %s NOT loaded, the game is unchanged', VERSION)
+        _logger.exception('NOT loaded, the garage page is rebuilt as usual')
+    return _keeper.enabled
 
 
 def fini():

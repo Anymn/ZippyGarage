@@ -1,44 +1,54 @@
 # ZippyGarage
 
-A World of Tanks PC mod by Anymn that makes the garage interface faster. It only changes the interface and its loading, not gameplay.
+A World of Tanks PC mod by Anymn that makes the garage interface faster. It only changes the interface and its loading. It does not change gameplay, show hidden information or automate anything.
 
-Each part is a separate test mod in its own folder, so its effect can be measured separately. The plan is to merge the proven parts into one mod.
+Made for client 2.4.2.2 (EU).
 
-| Part | What it does | Version | Client |
+| Part | What it does | Before | With the mod |
 |---|---|---|---|
-| [garage-return](garage-return) | Hides the garage page while a menu is open and shows it again, instead of rebuilding it | 0.1.0 (test) | 2.4.2.2 (EU) |
+| Garage return | Hides the garage page while a menu is open and shows it again, instead of rebuilding it | 714 ms (77 returns) | 11 ms (9 returns) |
+| Vehicle keep | Keeps your vehicle list in memory during a battle and only rebuilds vehicles that changed | 2.1 to 2.2 s | 0.09 s (1 return, from a training room) |
+| Menu fade | Shows the service record tabs at once, without their fade-ins of 0.5 to 1 s | | |
 
-## Folder layout
+The figures are medians from one computer and an account with 1,363 vehicles in the list. They were measured with separate test versions of the parts, before they were merged into this mod. The two garage return figures were timed slightly differently: the old one runs until the old screen was removed, the new one until the page was shown.
 
-Each part has the same layout as the `.wotmod` package it becomes:
+## Install and remove
 
-- `meta.xml`: package id, version and description
-- `res/scripts/client/gui/mods/`: the Python 2.7 source. The package contains the compiled `.pyc` instead.
-- `builds/`: the `.wotmod` files that were tested in the game
+1. Close the game.
+2. Copy `anymn.zippygarage_1.0.0.wotmod` to `mods/2.4.2.2/` in the game folder. Remove any older ZippyGarage test files there.
+
+Remove the file to undo the mod. It changes no other files.
+
+After a game update, don't move the file to the new version folder until the mod has been checked against that client.
+
+## When the game does its normal work
+
+- The first login after starting the game builds everything, because nothing is in memory yet.
+- The garage page is rebuilt after a battle, a change of game mode or a full data resync.
+- All vehicles are rebuilt if shop prices, server settings that affect vehicles or the account changed during the battle. Rented vehicles and vehicles with a rent or trade-in offer are always rebuilt.
+- If a part hits an error, it switches itself off until the next game start and the game does that work itself. The other parts keep running.
+
+## Known issues
+
+- The game writes "Attempt to focus invisible view" errors to `game.log` when some menus open. They come with garage return, and no visible effect was found.
+- Whether the 0.5 s fade of the Summary and Achievements tabs is fully gone could not be measured, because the game does not log it.
+- Changing the game mode while the garage page is hidden was only tested in a simulation.
+
+If something looks wrong, look for lines with `ZippyGarage` in `game.log`. A normal start ends with `version 1.0.0 by Anymn loaded, 3 of 3 parts active`.
+
+## Source
+
+- `res/scripts/client/gui/mods/mod_zippygarage.py`: loads each part separately
+- `res/scripts/client/gui/mods/zippygarage/`: one module per part
+- `no-fade.css`: the style rule that removes the fade of the Summary and Achievements tabs
+- `meta.xml`: package id and version
 
 ## Build
 
 `build.py` needs Python 2.7, the version the game uses:
 
 ```
-python2.7 -E -s build.py garage-return anymn.zippygarage_garage_return_0.1.0.wotmod
+python2.7 -E -s build.py C:\Games\World_of_Tanks_EU .
 ```
 
-A rebuild of 0.1.0 has the same code as the tested file in `builds/`, but not the same hash, because the script uses fixed file times.
-
-## Install and remove
-
-Close the game and copy the `.wotmod` file to `mods/<game version>/` in the game folder. Remove the file to undo the mod.
-
-After a game update, check that the patched client code still exists before using the mod again.
-
-## garage-return 0.1.0
-
-In a first test, the garage page was shown again a median of 11 ms after leaving a menu (9 returns). Before the mod, a return took a median of 714 ms (77 returns). The two were timed slightly differently: the old figure runs until the old screen was removed, the new one until the page was shown.
-
-Known issues and gaps:
-
-- The game logs "Attempt to focus invisible view" errors, probably about the hidden page.
-- Switching game mode and playing a battle have not been tested in the game yet.
-
-If the mod hits an error, it switches itself off and the game rebuilds the page as usual. Its log lines in `game.log` start with `ZippyGarage.GarageReturn`.
+The package has to replace one small style file of the game to add the rule in `no-fade.css`. The build reads the original from the installed game, so it is not in this repository. The finished `.wotmod` does contain it (223 bytes, by Wargaming), and the MIT licence does not cover that part.
