@@ -175,6 +175,9 @@ def _refresh(vehicle, unlocks, stock):
     vehicle._isFullyElite = vehicle._isElite and not any(data[1] not in unlocks for data in vehicle.descriptor.type.unlocksDescrs)
     # Filled again by the client on first use.
     vehicle._postProgression = None
+    # The mark "not suitable for this platoon or mode". A new vehicle has none,
+    # the client sets it again after the battle where it still applies.
+    vehicle.clearCustomState()
 
 
 class _VehicleKeeper(object):
@@ -288,7 +291,7 @@ class _VehicleKeeper(object):
             stock = dict((itemTypeID, requester.inventory.getCacheValue(itemTypeID, {})) for itemTypeID in GUI_ITEM_TYPE.VEHICLE_MODULES + (GUI_ITEM_TYPE.FUEL_TANK, GUI_ITEM_TYPE.SHELL))
             given = {}
             for intCD, vehicle in kept.iteritems():
-                if intCD not in skip and not vehicle.isCustomStateSet():
+                if intCD not in skip:
                     _refresh(vehicle, unlocks, stock)
                     given[intCD] = vehicle
             cache = _vehicleCache(requester)

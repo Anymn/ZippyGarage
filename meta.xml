@@ -1,6 +1,6 @@
 <root>
   <id>anymn.zippygarage</id>
-  <version>1.0.0</version>
+  <version>1.0.1</version>
   <name>ZippyGarage</name>
   <description>Makes the garage interface faster: returning from menus and battles, and opening the service record. By Anymn.</description>
 </root>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Vehicles that the game had marked as unsuitable, for example for a platoon, are now also kept during a battle. In 1.0.0 they were built again even when nothing had changed.
+
 ## 1.0.0
 
 First release, for client 2.4.2.2.
