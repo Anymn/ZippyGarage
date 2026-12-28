@@ -4,7 +4,10 @@
 Normally the client destroys the garage page when a menu screen opens and
 builds a new one when you come back. This mod hides the page instead and shows
 the same page again. The hidden page stays subscribed to the game's own data
-events, so it keeps updating itself.
+events, so it keeps updating itself. The equipment panel is the exception: it
+works on its own copy of the vehicle and only makes a new copy when another
+vehicle is selected. This mod has the panel make a new copy before the page is
+shown again if vehicle data changed in the meantime.
 
 The page is handed back to the client's normal destroy/rebuild path when:
   * a full data resync happens (the vehicle list ignores some of those),
@@ -26,6 +29,7 @@ from gui.Scaleform.framework.entities.wulf_adapter import WulfPackageLayoutAdapt
 from gui.Scaleform.framework.managers.loaders import SFViewLoadParams
 from gui.shared import EVENT_BUS_SCOPE, g_eventBus
 from gui.shared.events import PrebattleEvent
+from gui.shared.gui_items import GUI_ITEM_TYPE
 from gui.shared.items_cache import CACHE_SYNC_REASON
 from helpers import dependency, isPlayerAccount
 from skeletons.gui.shared import IItemsCache
@@ -72,6 +76,8 @@ class _Page(object):
     def __init__(self, window):
         self.window = window
         self.view = window.content
+        # Vehicle data changed while the page was hidden.
+        self.vehicleChanged = False
         self.__suspended = False
 
     def isAlive(self):
@@ -87,6 +93,7 @@ class _Page(object):
         escapeHandler = _attr(view, 'RandomHangar', 'escapeHandler')
         sound = _attr(view, 'View', 'soundExtension')
         selectables = self.__selectables()
+        self.__getLoadout()
         self.__suspended = True
         view.onStatusChanged += self.__onViewStatus
         inputManager.removeEscapeListener(escapeHandler)
@@ -107,6 +114,20 @@ class _Page(object):
         for presenter, logic in self.__selectables():
             logic.init(presenter)
         self.__restoreEscape()
+
+    def refreshLoadout(self):
+        """Let the equipment panel copy the current vehicle again.
+
+        Without a vehicle, the panel does what it does after another vehicle is
+        selected: new copy, new slots.
+        """
+        item, onVehicleChanged = self.__getLoadout()
+        before = item.getItem()
+        item.setItem(None)
+        onVehicleChanged()
+        if item.getItem() is None:
+            # No vehicle is selected, so the panel did nothing.
+            item.setItem(before)
 
     def destroy(self):
         """Destroy for good, leaving the page's own cleanup balanced."""
@@ -132,6 +153,13 @@ class _Page(object):
     def __restoreEscape(self):
         view = self.view
         _attr(view, 'RandomHangar', 'inputManager').addEscapeListener(_attr(view, 'RandomHangar', 'escapeHandler'))
+
+    def __getLoadout(self):
+        for child in self.view._childrenByUid.values():
+            handler = getattr(child, '_LoadoutPresenter__onVehicleChanged', None)
+            if handler is not None:
+                return child._vehInteractingItem, handler
+        raise LookupError('equipment panel not found')
 
     def __selectables(self):
         children = self.view._childrenByUid.values()
@@ -247,11 +275,13 @@ class _Keeper(object):
         page, _, started = self.__pending.pop(id(adapter))
         try:
             page.resume()
+            if page.vehicleChanged:
+                page.refreshLoadout()
             # Same order as the client: report ready (removes the old screen), then show.
             adapter._WulfPackageLayoutAdapter__onViewLoaded()
             page.window.show()
             self.__counts['reused'] += 1
-            _logger.info('garage page shown again after %d ms (%d reused, %d rebuilt this session)', (default_timer() - started) * 1000, self.__counts['reused'], self.__counts['rebuilt'])
+            _logger.info('garage page shown again after %d ms%s (%d reused, %d rebuilt this session)', (default_timer() - started) * 1000, ', equipment panel refreshed' if page.vehicleChanged else '', self.__counts['reused'], self.__counts['rebuilt'])
         except Exception:
             self.switchOff('showing the page')
             self.__recover(adapter, page)
@@ -286,9 +316,11 @@ class _Keeper(object):
             itemsCache.onSyncFailed -= self.__onSyncFailed
             g_eventBus.removeListener(PrebattleEvent.SWITCHED, self.__onModeSwitched, scope=EVENT_BUS_SCOPE.LOBBY)
 
-    def __onSyncCompleted(self, reason, _):
+    def __onSyncCompleted(self, reason, changed):
         if reason != CACHE_SYNC_REASON.CLIENT_UPDATE:
             self.__discardSoon('full data resync (reason %s)' % reason)
+        elif self.__page is not None and changed and changed.get(GUI_ITEM_TYPE.VEHICLE):
+            self.__page.vehicleChanged = True
 
     def __onSyncFailed(self, _):
         self.__discardSoon('data sync failed')
