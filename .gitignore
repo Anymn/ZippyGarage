@@ -1,0 +1,16 @@
+# Compiled Python
+*.pyc
+*.pyo
+__pycache__/
+
+# IDE settings
+.idea/
+.vs/
+*.user
+
+# Game logs and decompiled client code do not belong in this repository
+*.log
+decompiled/
+
+# Builds contain a style file of the game, publish them as a release instead
+*.wotmod
